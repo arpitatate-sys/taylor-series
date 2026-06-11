@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Taylor Series Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0b0c1a;
+    --card: #12142a;
+    --card2: #181a35;
+    --border: #2a2d55;
+    --accent1: #7c6fff;
+    --accent2: #4fc3f7;
+    --accent3: #f06292;
+    --text: #e8eaf6;
+    --muted: #9094c0;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --radius: 16px;
+    --shadow: 0 8px 48px rgba(30,20,90,0.7);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 64px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: -200px; left: -200px;
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, rgba(124,111,255,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -150px; right: -150px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(79,195,247,0.1) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 36px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .logo-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .logo-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--accent1), var(--accent2));
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 700;
+    color: #fff;
+    box-shadow: 0 0 24px rgba(124,111,255,0.4);
+  }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(22px, 4vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    letter-spacing: 0.5px;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 28px;
+    width: 100%;
+    max-width: 760px;
+    box-shadow: var(--shadow);
+    position: relative;
+    z-index: 1;
+    margin-bottom: 20px;
+  }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent1);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-bottom: 6px;
+    letter-spacing: 0.3px;
+  }
+
+  select, input[type="text"] {
+    width: 100%;
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239094c0' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+    cursor: pointer;
+  }
+
+  select:focus, input[type="text"]:focus {
+    border-color: var(--accent1);
+    box-shadow: 0 0 0 3px rgba(124,111,255,0.15);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .field { display: flex; flex-direction: column; }
+
+  .formula-display {
+    background: rgba(124,111,255,0.07);
+    border: 1px solid rgba(124,111,255,0.2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent2);
+    margin-top: 16px;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+
+  .btn {
+    margin-top: 20px;
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent1), #5b8dee);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px rgba(124,111,255,0.35);
+  }
+  .btn:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 6px 28px rgba(124,111,255,0.45); }
+  .btn:active { transform: translateY(0); }
+
+  /* Output */
+  .output-section { display: none; }
+  .output-section.visible { display: block; }
+
+  .series-output {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    font-family: var(--mono);
+    font-size: 14px;
+    line-height: 2;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .series-output .fn-label {
+    color: var(--accent3);
+    font-weight: 700;
+  }
+  .series-output .term-0 { color: #fff; }
+  .series-output .term { color: var(--accent2); }
+  .series-output .sign { color: var(--muted); margin: 0 4px; }
+
+  .coeff-badge {
+    display: inline-block;
+    background: rgba(79,195,247,0.1);
+    border-radius: 4px;
+    padding: 0 4px;
+  }
+
+  .error-msg {
+    background: rgba(240,98,146,0.1);
+    border: 1px solid rgba(240,98,146,0.3);
+    border-radius: 10px;
+    color: var(--accent3);
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 13px;
+    display: none;
+  }
+  .error-msg.visible { display: block; }
+
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 300px;
+    margin-top: 4px;
+  }
+
+  canvas { border-radius: 10px; }
+
+  .tag-row {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
+  }
+  .tag {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 3px 9px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .tag.orig { border-color: var(--accent1); color: var(--accent1); }
+  .tag.approx { border-color: var(--accent2); color: var(--accent2); }
+
+  @media (max-width: 560px) {
+    .row { grid-template-columns: 1fr; }
+    .card { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-line">
+    <div class="logo-icon">T∑</div>
+    <h1>Taylor Series Calculator</h1>
+  </div>
+  <p class="subtitle">Exact polynomials · Numerical non-polynomials · 5-term expansion · Graph overlay</p>
+</header>
+
+<!-- Input card -->
+<div class="card">
+  <div class="card-title">Configuration</div>
+
+  <div class="field">
+    <label>Expansion Type</label>
+    <select id="mode" onchange="updateMode()">
+      <option value="1">Mode 1 — Expand f(x) in powers of (x − a)</option>
+      <option value="2">Mode 2 — Expand f(x + h) in powers of x</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label>Function f(x)</label>
+      <input type="text" id="fx" placeholder="e.g. sin(x), log(x), x^2" />
+    </div>
+    <div class="field" id="param-field">
+      <label id="param-label">Value of a</label>
+      <input type="text" id="param" placeholder="e.g. 0, pi/2, sqrt(2)" />
+    </div>
+  </div>
+
+  <div class="formula-display" id="formula-display">
+    f(x) = f(a) + (x−a)·f′(a) + (x−a)²/2!·f″(a) + (x−a)³/3!·f‴(a) + (x−a)⁴/4!·f⁴(a)
+  </div>
+
+  <button class="btn" onclick="calculate()">▶ COMPUTE TAYLOR SERIES</button>
+</div>
+
+<!-- Output card -->
+<div class="card output-section" id="output-section">
+  <div class="card-title">Expansion Result</div>
+  <div class="error-msg" id="error-msg">⚠ Invalid input — check your function or parameter.</div>
+  <div class="series-output" id="series-output"></div>
+</div>
+
+<!-- Graph card -->
+<div class="card output-section" id="graph-section">
+  <div class="card-title">Graph</div>
+  <div class="tag-row">
+    <span class="tag orig">● f(x) original</span>
+    <span class="tag approx">● Taylor approximation</span>
+  </div>
+  <div class="chart-wrap">
+    <canvas id="chart"></canvas>
+  </div>
+</div>
+
+<script>
+// ─── Preprocessing ───────────────────────────────────────────
+function preprocess(expr) {
+  expr = expr.replace(/X/g, 'x');
+  expr = expr.replace(/\b(sin|cos|tan|log|ln|sqrt|exp|abs)(x)\b/g, '$1(x)');
+  expr = expr.replace(/\bln\(/g, 'log(');
+  expr = expr.replace(/(\d)(x)/g, '$1*$2');
+  expr = expr.replace(/(\d)(sin|cos|tan|log|sqrt|exp|abs)/g, '$1*$2');
+  expr = expr.replace(/(x)(sin|cos|tan|log|sqrt|exp|abs)/g, '$1*$2');
+  expr = expr.replace(/(x)(\d)/g, '$1*$2');
+  return expr;
+}
+
+function parseParam(str) {
+  str = str.trim().replace(/X/g, 'x');
+  return math.evaluate(str, { pi: Math.PI, e: Math.E });
+}
+
+function evalFn(expr, xVal) {
+  try {
+    const v = math.evaluate(expr, { x: xVal, pi: Math.PI, e: Math.E });
+    return typeof v === 'number' ? v : NaN;
+  } catch { return NaN; }
+}
+
+// ─── Polynomial detection ────────────────────────────────────
+// Returns true if the expression (after preprocessing) is a polynomial in x:
+// only numbers, x, +, -, *, ^, (, ), spaces, and integer exponents.
+function isPolynomial(expr) {
+  // Strip whitespace
+  const e = expr.replace(/\s/g, '');
+  // Allowed: digits, dot, x, +, -, *, ^, (, )
+  // Must NOT contain function names like sin, log, sqrt, etc.
+  if (/[a-wyz]/i.test(e)) return false;  // any letter other than 'x' → not polynomial
+  // Allow only: digits, '.', 'x', '+', '-', '*', '^', '(', ')'
+  return /^[0-9x.+\-*^()]+$/.test(e);
+}
+
+// ─── Symbolic differentiation (exact, for polynomials) ───────
+// Uses math.js derivative() which is exact for polynomial expressions.
+function symbolicDerivAtPoint(exprStr, center, order) {
+  try {
+    let node = math.parse(exprStr);
+    for (let i = 0; i < order; i++) {
+      node = math.derivative(node, 'x');
+    }
+    // Evaluate the resulting expression at x = center
+    const compiled = node.compile();
+    const val = compiled.evaluate({ x: center, pi: Math.PI, e: Math.E });
+    return typeof val === 'number' ? val : NaN;
+  } catch { return NaN; }
+}
+
+// ─── Numerical differentiation (for non-polynomials) ─────────
+// ─── Numerical differentiation with Richardson extrapolation ────
+// Raw finite-difference stencil for derivative of order n at step h
+function fdStencil(f, c, order, h) {
+  if (order === 0) return f(c);
+  if (order === 1) return (f(c+h) - f(c-h)) / (2*h);
+  if (order === 2) return (f(c+h) - 2*f(c) + f(c-h)) / (h*h);
+  if (order === 3) return (f(c+2*h) - 2*f(c+h) + 2*f(c-h) - f(c-2*h)) / (2*h*h*h);
+  if (order === 4) return (f(c+2*h) - 4*f(c+h) + 6*f(c) - 4*f(c-h) + f(c-2*h)) / (h*h*h*h);
+  if (order === 5) return (f(c+3*h) - 4*f(c+2*h) + 5*f(c+h) - 5*f(c-h) + 4*f(c-2*h) - f(c-3*h)) / (2*h*h*h*h*h);
+  if (order === 6) return (f(c+3*h) - 6*f(c+2*h) + 15*f(c+h) - 20*f(c) + 15*f(c-h) - 6*f(c-2*h) + f(c-3*h)) / (h*h*h*h*h*h);
+  if (order === 7) return (f(c+4*h) - 6*f(c+3*h) + 14*f(c+2*h) - 14*f(c+h) + 14*f(c-h) - 14*f(c-2*h) + 6*f(c-3*h) - f(c-4*h)) / (2*h*h*h*h*h*h*h);
+  return NaN;
+}
+
+// Richardson extrapolation: combine h and h/2 estimates to cancel leading error term.
+// For a 2nd-order stencil: D_rich = (4*D(h/2) - D(h)) / 3
+// Optimal h per order to balance truncation vs roundoff (empirically tuned)
+function numericalDeriv(expr, c, order) {
+  const f = (t) => evalFn(expr, t);
+  if (order === 0) return f(c);
+
+  // Optimal base step for each order
+  const hBase = [0, 1e-2, 1e-2, 1e-2, 1e-2, 5e-2, 5e-2, 5e-2][order] || 1e-2;
+
+  const d1 = fdStencil(f, c, order, hBase);
+  const d2 = fdStencil(f, c, order, hBase / 2);
+
+  // Richardson extrapolation (eliminates O(h²) error for centered stencils)
+  return (4 * d2 - d1) / 3;
+}
+
+// ─── Unified derivative selector ─────────────────────────────
+function computeDerivAt(expr, center, order) {
+  if (isPolynomial(expr)) {
+    return symbolicDerivAtPoint(expr, center, order);
+  }
+  return numericalDeriv(expr, center, order);
+}
+
+// ─── Symbolic number formatting ──────────────────────────────
+// Returns { num: number, str: string } where str is the best exact form.
+// Recognises: integers, simple fractions n/d, multiples of π, π/n, nπ/d, √2, √3, e.
+
+const PI  = Math.PI;
+const E   = Math.E;
+const EPS = 1e-9;
+
+function isClose(a, b) { return Math.abs(a - b) < EPS; }
+
+// Try to express v as p/q with |p|,q small integers
+function tryFraction(v, maxD = 12) {
+  if (isClose(v, 0)) return { p: 0, q: 1 };
+  const sign = v < 0 ? -1 : 1;
+  const av = Math.abs(v);
+  for (let q = 1; q <= maxD; q++) {
+    const p = Math.round(av * q);
+    if (p === 0) continue;
+    if (isClose(p / q, av)) return { p: sign * p, q };
+  }
+  return null;
+}
+
+function fracStr(p, q) {
+  if (q === 1) return String(p);
+  return `${p}/${q}`;
+}
+
+// Build display string for a numeric coefficient value
+// rawParam: original param string typed by user (e.g. "pi/2"), used only for varLabel
+function exactStr(v) {
+  if (!isFinite(v) || v === null) return null;
+
+  // 1) Integer
+  const ri = Math.round(v);
+  if (isClose(v, ri)) return String(ri);
+
+  // 2) Simple fraction
+  const fr = tryFraction(v, 12);
+  if (fr) return fracStr(fr.p, fr.q);
+
+  // 3) Multiple of π: v = (p/q)π
+  const vOverPi = v / PI;
+  const riPi = Math.round(vOverPi);
+  if (isClose(vOverPi, riPi) && riPi !== 0) {
+    if (riPi === 1)  return 'π';
+    if (riPi === -1) return '−π';
+    return `${riPi}π`;
+  }
+  const frPi = tryFraction(vOverPi, 12);
+  if (frPi) {
+    const { p, q } = frPi;
+    if (p === 1)  return `π/${q}`;
+    if (p === -1) return `−π/${q}`;
+    return `${p}π/${q}`;
+  }
+
+  // 4) Multiple of π²
+  const vOverPi2 = v / (PI * PI);
+  const frPi2 = tryFraction(vOverPi2, 12);
+  if (frPi2) {
+    const { p, q } = frPi2;
+    const base = q === 1 ? `${p}π²` : `${p}π²/${q}`;
+    return base;
+  }
+
+  // 5) Multiple of √2
+  const vOverSqrt2 = v / Math.SQRT2;
+  const frS2 = tryFraction(vOverSqrt2, 12);
+  if (frS2) {
+    const { p, q } = frS2;
+    if (p === 1 && q === 1)  return '√2';
+    if (p === -1 && q === 1) return '−√2';
+    return q === 1 ? `${p}√2` : `${p}√2/${q}`;
+  }
+
+  // 6) Multiple of √3
+  const sqrt3 = Math.sqrt(3);
+  const vOverSqrt3 = v / sqrt3;
+  const frS3 = tryFraction(vOverSqrt3, 12);
+  if (frS3) {
+    const { p, q } = frS3;
+    if (p === 1 && q === 1)  return '√3';
+    if (p === -1 && q === 1) return '−√3';
+    return q === 1 ? `${p}√3` : `${p}√3/${q}`;
+  }
+
+  // 7) Fallback: 4 decimal places
+  return String(Math.round(v * 10000) / 10000);
+}
+
+// Snap near-integers for coefficient math (returns number, not string)
+function exactNum(v) {
+  if (!isFinite(v) || v === null) return null;
+  const ri = Math.round(v);
+  if (isClose(v, ri)) return ri;
+  return v; // keep raw for exactStr to handle
+}
+
+function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1); }
+
+// ─── Mode UI ─────────────────────────────────────────────────
+function updateMode() {
+  const mode = document.getElementById('mode').value;
+  const lbl = document.getElementById('param-label');
+  const inp = document.getElementById('param');
+  const fd  = document.getElementById('formula-display');
+
+  if (mode === '1') {
+    lbl.textContent = 'Value of a';
+    inp.placeholder = 'e.g. 0, pi/2, sqrt(2)';
+    fd.textContent  = 'f(x) = f(a) + (x−a)·f′(a) + (x−a)²/2!·f″(a) + (x−a)³/3!·f‴(a) + (x−a)⁴/4!·f⁴(a)';
+  } else {
+    lbl.textContent = 'Value of h';
+    inp.placeholder = 'e.g. 1, pi/4, e';
+    fd.textContent  = 'f(x+h) = f(h) + x·f′(h) + x²/2!·f″(h) + x³/3!·f‴(h) + x⁴/4!·f⁴(h)';
+  }
+}
+
+// ─── Taylor coefficient computation ──────────────────────────
+// Compute 8 derivatives so zero leading terms don't eat the expansion
+const NUM_TERMS = 8;
+
+function computeDerivs(expr, center) {
+  const derivs = [];
+  for (let i = 0; i < NUM_TERMS; i++) {
+    derivs.push(computeDerivAt(expr, center, i));
+  }
+  return derivs;
+}
+
+// ─── Taylor polynomial (for graphing) ────────────────────────
+function taylorPoly(derivs, center, mode) {
+  return function(x) {
+    let sum = 0;
+    for (let i = 0; i < derivs.length; i++) {
+      const d = derivs[i];
+      if (!isFinite(d)) continue;
+      if (mode === '1') {
+        sum += d / factorial(i) * Math.pow(x - center, i);
+      } else {
+        sum += d / factorial(i) * Math.pow(x, i);
+      }
+    }
+    return sum;
+  };
+}
+
+// ─── Build the variable-part label for (x − a) given actual a ────
+// Uses symbolic display: a=π/2 → "(x − π/2)", a=-1 → "(x + 1)"
+// rawParamStr: the original user-typed string for a (e.g. "pi/2")
+function varLabel(a, power, rawParamStr) {
+  if (power === 0) return '';
+  let inner;
+  const aSnapped = exactNum(a);
+  if (isClose(aSnapped, 0)) {
+    inner = 'x';
+  } else {
+    // Get best symbolic string for |a|
+    const absA = Math.abs(a);
+    let aStr = exactStr(absA);
+    // If it simplifies to a multi-char expression, wrap fractions cleanly
+    inner = aSnapped < 0 ? `x + ${aStr}` : `x − ${aStr}`;
+    inner = `(${inner})`;
+  }
+  if (power === 1) return inner;
+  return `${inner}<sup>${power}</sup>`;
+}
+
+// ─── Render series output ─────────────────────────────────────
+function renderSeries(derivs, mode, paramVal) {
+  const header = mode === '1' ? 'f(x) =' : 'f(x+h) =';
+  let nonZeroTerms = [];
+
+  for (let i = 0; i < derivs.length; i++) {
+    // Taylor coefficient = f^(i)(c) / i!
+    const rawCoeff = derivs[i] / factorial(i);
+    const c = exactNum(rawCoeff);
+
+    if (c === null || !isFinite(c)) {
+      nonZeroTerms.push({ coeff: null, power: i });
+      continue;
+    }
+
+    // Skip truly zero terms (exact zero after snapping)
+    if (c === 0) continue;
+
+    nonZeroTerms.push({ coeff: c, power: i });
+  }
+
+  // If every term is zero, show 0
+  if (nonZeroTerms.length === 0) {
+    return `<span class="fn-label">${header}</span>  <span class="term-0">0</span>`;
+  }
+
+  let result = '';
+  for (let idx = 0; idx < nonZeroTerms.length; idx++) {
+    const { coeff, power } = nonZeroTerms[idx];
+
+    if (coeff === null) {
+      const sign = idx === 0 ? '' : ' <span class="sign">+</span> ';
+      result += `${sign}<span class="term">…</span>`;
+      continue;
+    }
+
+    const absC = Math.abs(coeff);
+
+    // Build variable part
+    let vp;
+    if (mode === '1') {
+      vp = varLabel(paramVal, power);
+    } else {
+      vp = power === 0 ? '' : power === 1 ? 'x' : `x<sup>${power}</sup>`;
+    }
+
+    // Get symbolic string for |coefficient|
+    const absStr = exactStr(absC);
+    // Omit "1" when multiplied by a variable part
+    const cStr = (absStr === '1' && power > 0) ? '' : absStr;
+    const sep  = cStr && vp ? '·' : '';
+    const termStr = `${cStr}${sep}${vp}` || '1';
+
+    // Sign handling: pull the minus out of the absStr if it snuck in
+    const isNeg = coeff < 0;
+    if (idx === 0) {
+      const prefix = isNeg ? '−' : '';
+      result += `<span class="term-0">${prefix}${termStr}</span>`;
+    } else {
+      const sign = isNeg ? '−' : '+';
+      result += ` <span class="sign">${sign}</span> <span class="term">${termStr}</span>`;
+    }
+  }
+
+  return `<span class="fn-label">${header}</span>  ${result}`;
+}
+
+// ─── Chart ───────────────────────────────────────────────────
+let chartInst = null;
+
+function drawChart(expr, derivs, center, mode) {
+  const xs = [];
+  const origY = [], taylorY = [];
+  const poly = taylorPoly(derivs, center, mode);
+
+  const N = 200;
+  for (let i = 0; i <= N; i++) {
+    const x = -5 + (10 * i / N);
+    xs.push(parseFloat(x.toFixed(3)));
+
+    let yOrig;
+    // Mode 2: expr is already f(x+h), just eval at x directly
+    // Mode 1: eval at x
+    yOrig = evalFn(expr, x);
+    origY.push(isFinite(yOrig) && Math.abs(yOrig) < 100 ? yOrig : null);
+
+    const yT = poly(x);
+    taylorY.push(isFinite(yT) && Math.abs(yT) < 100 ? yT : null);
+  }
+
+  const ctx = document.getElementById('chart').getContext('2d');
+  if (chartInst) chartInst.destroy();
+
+  chartInst = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: xs,
+      datasets: [
+        {
+          label: 'f(x)',
+          data: origY,
+          borderColor: '#7c6fff',
+          borderWidth: 2.5,
+          pointRadius: 0,
+          tension: 0.3,
+          spanGaps: false,
+        },
+        {
+          label: 'Taylor',
+          data: taylorY,
+          borderColor: '#4fc3f7',
+          borderWidth: 2,
+          borderDash: [6, 3],
+          pointRadius: 0,
+          tension: 0.3,
+          spanGaps: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 600 },
+      scales: {
+        x: {
+          ticks: {
+            color: '#9094c0',
+            font: { family: 'Space Mono', size: 10 },
+            maxTicksLimit: 11,
+            callback: (v, i) => {
+              const val = xs[i];
+              return Number.isInteger(val) ? val : '';
+            }
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' }
+        },
+        y: {
+          ticks: { color: '#9094c0', font: { family: 'Space Mono', size: 10 } },
+          grid: { color: 'rgba(255,255,255,0.06)' }
+        }
+      },
+      plugins: {
+        legend: {
+          labels: { color: '#e8eaf6', font: { family: 'Space Mono', size: 11 }, boxWidth: 20 }
+        },
+        tooltip: {
+          backgroundColor: '#12142a',
+          borderColor: '#2a2d55',
+          borderWidth: 1,
+          titleColor: '#7c6fff',
+          bodyColor: '#e8eaf6',
+          titleFont: { family: 'Space Mono' },
+          bodyFont: { family: 'Space Mono', size: 11 }
+        }
+      }
+    }
+  });
+}
+
+// ─── Main calculate ──────────────────────────────────────────
+function calculate() {
+  const mode   = document.getElementById('mode').value;
+  const rawFx  = document.getElementById('fx').value.trim();
+  const rawParam = document.getElementById('param').value.trim();
+
+  const errEl  = document.getElementById('error-msg');
+  const outEl  = document.getElementById('series-output');
+  const outSec = document.getElementById('output-section');
+  const grSec  = document.getElementById('graph-section');
+
+  errEl.classList.remove('visible');
+  outEl.innerHTML = '';
+
+  if (!rawFx || !rawParam) {
+    errEl.textContent = '⚠ Please fill in both fields.';
+    errEl.classList.add('visible');
+    outSec.classList.add('visible');
+    grSec.classList.remove('visible');
+    return;
+  }
+
+  let expr, paramVal;
+  try {
+    expr = preprocess(rawFx);
+    paramVal = parseParam(rawParam);
+    if (!isFinite(paramVal)) throw new Error('Bad param');
+    // Mode 2: f(x) is already f(x+h); expand in powers of x around x=0
+    // Mode 1: expand around x=a
+    const testPoint = mode === '2' ? 0.1 : paramVal + 0.1;
+    const test = evalFn(expr, testPoint);
+    if (isNaN(test)) throw new Error('Bad expr');
+  } catch {
+    errEl.textContent = '⚠ Invalid function or parameter — check your input.';
+    errEl.classList.add('visible');
+    outSec.classList.add('visible');
+    grSec.classList.remove('visible');
+    return;
+  }
+
+  // Mode 1: differentiate at x=a (center=paramVal)
+  // Mode 2: f(x) is already f(x+h); differentiate at x=0
+  const center = mode === '2' ? 0 : paramVal;
+  const derivs = computeDerivs(expr, center);
+
+  if (!isFinite(derivs[0])) {
+    errEl.textContent = '⚠ Cannot evaluate function at that point (singularity?).';
+    errEl.classList.add('visible');
+    outSec.classList.add('visible');
+    grSec.classList.remove('visible');
+    return;
+  }
+
+  outEl.innerHTML = renderSeries(derivs, mode, paramVal);
+  outSec.classList.add('visible');
+  grSec.classList.add('visible');
+  drawChart(expr, derivs, center, mode);
+}
+
+// init
+updateMode();
+</script>
+</body>
+</html>
